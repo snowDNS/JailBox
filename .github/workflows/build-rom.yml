@@ -1,0 +1,28 @@
+name: Build JAILBOX sample ROM
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ROM/**"
+      - "RomBuilder/**"
+      - ".github/workflows/build-rom.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build and validate sample package
+        run: python3 RomBuilder/build_rom.py
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JAILBOX-ROM
+          path: dist/JAILBOX-ROM.zip
+          if-no-files-found: error
