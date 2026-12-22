@@ -21,7 +21,9 @@ An experimental, user-space iOS environment project.
 
 ## Important compatibility note
 
-JAILBOX is an independent project. Its packages are **not Nyxian ROMs** and will not be accepted by Nyxian's bootloader or TrustStore. We will not copy emexLabs private signing keys or claim compatibility without implementing and testing the relevant public interfaces.
+JAILBOX is an independent project. Its current `JBPackageFormatVersion` packages are **not Nyxian ROMs** and will not be accepted by Nyxian's bootloader or TrustStore. We will not copy emexLabs private signing keys or claim compatibility without implementing and testing the relevant public interfaces.
+
+See [Nyxian ROM compatibility research](docs/NYXIAN_ROM_SPEC.md) for the actual manifest, signed file-list, release-signature, and TrustStore requirements found in the public Nyxian source.
 
 ## First milestone
 
