@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>JBPackageFormatVersion</key>
+  <integer>1</integer>
+  <key>JBIdentifier</key>
+  <string>org.jailbox.sample</string>
+  <key>JBName</key>
+  <string>JAILBOX Sample Environment</string>
+  <key>JBVersion</key>
+  <string>0.1.0</string>
+  <key>JBMinimumOSVersion</key>
+  <string>17.0</string>
+  <key>JBFiles</key>
+  <array>
+    <dict>
+      <key>path</key>
+      <string>payload/README.txt</string>
+      <key>sha256</key>
+      <string>REPLACE_WITH_SHA256_DURING_BUILD</string>
+    </dict>
+  </array>
+</dict>
+</plist>
