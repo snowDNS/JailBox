@@ -2,6 +2,9 @@ name: Compile Nyxian JAILBOX template (unsigned)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/compile-nyxian-template.yml"
 
 permissions:
   contents: read
