@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Validate the structure and SHA-256 manifest of a JAILBOX draft package."""
+"""Validate a JAILBOX draft ZIP and all file hashes in its manifest."""
 import hashlib
 import plistlib
-import re
 import sys
 import zipfile
 from pathlib import PurePosixPath
@@ -12,14 +11,14 @@ def fail(message):
 
 def main(path):
     try:
-        z = zipfile.ZipFile(path)
+        archive = zipfile.ZipFile(path)
     except (OSError, zipfile.BadZipFile) as exc:
         fail(str(exc))
-    with z:
-        bad = z.testzip()
+    with archive:
+        bad = archive.testzip()
         if bad:
             fail("corrupt ZIP member: " + bad)
-        infos = [i for i in z.infolist() if not i.is_dir()]
+        infos = [i for i in archive.infolist() if not i.is_dir()]
         names = [i.filename for i in infos]
         if len(names) != len(set(names)):
             fail("duplicate ZIP paths")
@@ -34,41 +33,44 @@ def main(path):
             p = PurePosixPath(name)
             if p.is_absolute() or "\\" in name or any(x in ("", ".", "..") for x in p.parts):
                 fail("unsafe path: " + name)
-            info = z.getinfo(name)
+            info = archive.getinfo(name)
             mode = (info.external_attr >> 16) & 0o170000
             if mode == 0o120000:
-                fail("symlink not allowed in draft format: " + name)
+                fail("symlink not allowed: " + name)
         try:
-            m = plistlib.loads(z.read(manifest_name))
+            manifest = plistlib.loads(archive.read(manifest_name))
         except Exception as exc:
             fail("invalid manifest: " + str(exc))
         required = ("JBPackageFormatVersion", "JBIdentifier", "JBName", "JBVersion", "JBMinimumOSVersion", "JBFiles")
         for key in required:
-            if key not in m:
+            if key not in manifest:
                 fail("manifest missing " + key)
-        if m["JBPackageFormatVersion"] != 1:
+        if manifest["JBPackageFormatVersion"] != 1:
             fail("unsupported package format version")
-        if not re.fullmatch(r"[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)+", m["JBIdentifier"]):
+        ident = manifest["JBIdentifier"]
+        parts = ident.split(".") if isinstance(ident, str) else []
+        if len(parts) < 2 or any(not part or not part.replace("_", "a").replace("-", "a").isalnum() for part in parts):
             fail("invalid JBIdentifier")
-        if not isinstance(m["JBFiles"], list):
+        if not isinstance(manifest["JBFiles"], list):
             fail("JBFiles must be an array")
-        listed = set()
-        for item in m["JBFiles"]:
+        for item in manifest["JBFiles"]:
+            if not isinstance(item, dict):
+                fail("JBFiles entries must be dictionaries")
             rel = item.get("path", "")
             digest = item.get("sha256", "")
-            if not isinstance(rel, str) or not rel or rel.startswith("/") or ".." in PurePosixPath(rel).parts:
+            relpath = PurePosixPath(rel) if isinstance(rel, str) else PurePosixPath("")
+            if not isinstance(rel, str) or not rel or relpath.is_absolute() or "\\" in rel or any(x in ("", ".", "..") for x in relpath.parts):
                 fail("invalid manifest path")
-            if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
                 fail("invalid SHA-256 for " + rel)
             full = top + "/" + rel
             if full not in names:
                 fail("manifest file missing from ZIP: " + rel)
-            actual = hashlib.sha256(z.read(full)).hexdigest()
+            actual = hashlib.sha256(archive.read(full)).hexdigest()
             if actual != digest:
                 fail("hash mismatch: " + rel)
-            listed.add(full)
         print("OK: package structure and listed file hashes are valid.")
-        print("NOTE: this is integrity validation, not publisher authentication or a boot test.")
+        print("NOTE: integrity validation is not publisher authentication or a boot test.")
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
