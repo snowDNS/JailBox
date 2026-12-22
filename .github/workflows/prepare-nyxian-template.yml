@@ -1,0 +1,52 @@
+name: Prepare unsigned Nyxian ROM template
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare-template:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout JAILBOX
+        uses: actions/checkout@v4
+        with:
+          path: JailBox
+
+      - name: Checkout pinned Nyxian source
+        uses: actions/checkout@v4
+        with:
+          repository: ProjectNyxian/Nyxian
+          ref: 02947afc928e2443367126fb86498148d7ec1e33
+          submodules: recursive
+          path: upstream
+
+      - name: Check toolchain
+        run: |
+          python3 --version
+          openssl version
+          test -d upstream/Nyxian/LindChain/ProcEnvironment
+          test -f upstream/RomGen.py
+
+      - name: Generate unsigned ROM template
+        run: |
+          python3 upstream/RomGen.py generate upstream "$RUNNER_TEMP/JAILBOX-Nyxian-template" \
+            --identifier org.jailbox.rom --name "JAILBOX"
+          test -f "$RUNNER_TEMP/JAILBOX-Nyxian-template/Makefile"
+          test -d "$RUNNER_TEMP/JAILBOX-Nyxian-template/rom/src/LindChain/ProcEnvironment"
+
+      - name: Record source revision and template contents
+        run: |
+          git -C upstream rev-parse HEAD > "$RUNNER_TEMP/JAILBOX-Nyxian-template/UPSTREAM_COMMIT.txt"
+          find "$RUNNER_TEMP/JAILBOX-Nyxian-template" -type f | sort > "$RUNNER_TEMP/JAILBOX-Nyxian-template/FILE_LIST.txt"
+
+      - name: Upload unsigned template for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: JAILBOX-unsigned-Nyxian-template
+          path: ${{ runner.temp }}/JAILBOX-Nyxian-template/
+          if-no-files-found: error
+          retention-days: 7
