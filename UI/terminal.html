@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10121a"><title>JAILBOX Terminal</title>
+<style>
+:root{color-scheme:dark;--bg:#10121a;--panel:#1a1d28;--line:#34394a;--purple:#9b83ff;--mint:#43e0c3;--text:#f2f1f8;--muted:#9297aa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px ui-monospace,SFMono-Regular,Menlo,monospace;min-height:100svh}.app{max-width:760px;margin:auto;min-height:100svh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}header{height:55px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);font-family:-apple-system,sans-serif;font-size:13px;color:#c5c8d6}.brand{color:var(--purple);font-weight:800;letter-spacing:.08em}.pill{font-size:10px;color:var(--mint);border:1px solid #43e0c355;padding:5px 8px;border-radius:20px}#out{flex:1;overflow:auto;padding:17px 2px 12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.line{margin:0 0 7px}.muted{color:var(--muted)}.good{color:var(--mint)}.err{color:#ff8293}.prompt{color:var(--purple)}.entry{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom))}.path{color:var(--mint);white-space:nowrap}.entry input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font:inherit;font-size:14px;caret-color:var(--purple)}button{background:#272b3a;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit}.toolbar{display:flex;gap:8px;padding:9px 0}.toolbar button{font-size:11px;color:var(--muted)}a{color:var(--purple)}
+</style></head><body><div class="app"><header><span class="brand">JAILBOX / TERMINAL</span><span class="pill">VIRTUAL ROOTFS</span></header><div class="toolbar"><button id="clear">CLEAR</button><button id="reset">RESET DEMO FS</button><span class="muted" style="margin:auto 0 auto auto;font:11px -apple-system,sans-serif">commands run inside this page only</span></div><div id="out" aria-live="polite"></div><form class="entry" id="form"><span class="path" id="cwd">/</span><span class="prompt">$</span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type help and press return"><button>RUN</button></form></div>
+<script>
+const KEY='jailbox_virtual_fs_v1';const $=x=>document.getElementById(x);
+const seed=()=>({type:'dir',children:{home:{type:'dir',children:{welcome:{type:'file',content:'Welcome to JAILBOX. This is a virtual demo filesystem.'}}},tmp:{type:'dir',children:{}},etc:{type:'dir',children:{'os-release':{type:'file',content:'NAME=JAILBOX\\nVERSION=0.1.0\\nMODE=JAILED-USERSPACE'}}}}});
+let root;try{root=JSON.parse(localStorage.getItem(KEY))||seed()}catch{root=seed()}let cwd=[];
+function save(){try{localStorage.setItem(KEY,JSON.stringify(root))}catch{}}
+function node(parts){let n=root;for(const p of parts){if(!n||n.type!=='dir')return null;n=n.children[p]}return n}
+function norm(p){let a=p.startsWith('/')?[]:cwd.slice();for(const x of p.split('/')){if(!x||x==='.')continue;if(x==='..')a.pop();else a.push(x)}return a}
+function path(a=cwd){return '/'+a.join('/')}
+function print(t,cls=''){const d=document.createElement('div');d.className='line '+cls;d.textContent=t;$('out').append(d);$('out').scrollTop=$('out').scrollHeight}
+function update(){ $('cwd').textContent=path(); }
+function run(raw){const s=raw.trim();if(!s)return;print(path()+' $ '+s,'prompt');const parts=s.match(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\\S+/g)||[];const args=parts.map(x=>x.replace(/^['"]|['"]$/g,''));const c=args.shift();const p=args[0]||'';let target,n;
+switch(c){
+case 'help':print('JAILBOX virtual shell commands:\n  pwd                  show current directory\n  ls [path]            list directory\n  cd [path]            change directory\n  mkdir PATH            create directory\n  touch PATH            create empty file\n  cat PATH              print file contents\n  write PATH TEXT       create/replace a text file\n  rm PATH               remove file or empty directory\n  echo TEXT             print text\n  clear                 clear terminal\n  whoami                show environment user\n  uname                 show virtual environment info\n  date                  show current date\n  help                  show this help\n\nThis shell manipulates only its browser-stored virtual filesystem.','muted');break;
+case 'pwd':print(path(),'good');break;
+case 'ls':target=norm(p||'.');n=node(target);if(!n||n.type!=='dir')print('ls: not a directory: '+(p||path()),'err');else{const names=Object.keys(n.children);print(names.length?names.map(k=>n.children[k].type==='dir'?k+'/':k).join('   '):'(empty)','good')}break;
+case 'cd':target=norm(p||'/home');n=node(target);if(n&&n.type==='dir'){cwd=target;update()}else print('cd: directory not found: '+p,'err');break;
+case 'mkdir':case 'touch':if(!p){print(c+': missing path','err');break}target=norm(p);if(!target.length){print('refusing to replace root','err');break}n=node(target.slice(0,-1));if(!n||n.type!=='dir')print(c+': parent directory does not exist','err');else if(n.children[target.at(-1)])print(c+': already exists','err');else{n.children[target.at(-1)]=c==='mkdir'?{type:'dir',children:{}}:{type:'file',content:''};save();print('created '+path(target),'good')}break;
+case 'cat':target=norm(p);n=node(target);if(n&&n.type==='file')print(n.content);else print('cat: file not found: '+p,'err');break;
+case 'write':if(args.length<2){print('usage: write PATH TEXT','err');break}target=norm(args.shift());n=node(target.slice(0,-1));if(!n||n.type!=='dir'){print('write: parent directory not found','err');break}n.children[target.at(-1)]={type:'file',content:args.join(' ')};save();print('written '+path(target),'good');break;
+case 'rm':target=norm(p);if(!target.length){print('refusing to remove root','err');break}n=node(target.slice(0,-1));if(!n||!n.children[target.at(-1)])print('rm: not found: '+p,'err');else if(n.children[target.at(-1)].type==='dir'&&Object.keys(n.children[target.at(-1)].children).length)print('rm: directory not empty','err');else{delete n.children[target.at(-1)];save();print('removed '+path(target),'good')}break;
+case 'echo':print(args.join(' '));break;
+case 'whoami':print('mobile (JAILBOX virtual user)');break;
+case 'uname':print('JAILBOX 0.1.0 virtual-rootfs jailed-user-space');break;
+case 'date':print(new Date().toString());break;
+case 'clear':$('out').textContent='';break;
+default:print(c+': command not found. Type help.','err');
+}update()}
+$('form').addEventListener('submit',e=>{e.preventDefault();const v=$('cmd').value;$('cmd').value='';run(v)});
+$('clear').onclick=()=>$('out').textContent='';
+$('reset').onclick=()=>{if(confirm('Reset the JAILBOX demo filesystem?')){root=seed();cwd=[];save();update();print('Demo filesystem reset.','good')}};
+print('JAILBOX Terminal 0.1.0','good');print('Virtual filesystem ready. Type help to see available commands.','muted');update();
+</script></body></html>
