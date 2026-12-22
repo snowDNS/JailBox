@@ -5,6 +5,8 @@ This does not verify ECDSA signatures or TrustStore authorization and never
 extracts or flashes the archive. Use the official Nyxian RomGen tooling for
 cryptographic verification.
 """
+import io
+import os
 import plistlib
 import struct
 import sys
@@ -14,20 +16,15 @@ from pathlib import PurePosixPath
 FOOTER = struct.Struct("<72sQI8s")
 MAGIC = b"NXROM001"
 MANIFEST_KEYS = (
-    "NXRomManifestVersion",
-    "NXRomIdentifier",
-    "NXRomName",
-    "NXRomVersion",
-    "NXRomMinimumNyxianVersion",
-    "NXRomExecutable",
-    "NXRomSecurityVersion",
+    "NXRomManifestVersion", "NXRomIdentifier", "NXRomName", "NXRomVersion",
+    "NXRomMinimumNyxianVersion", "NXRomExecutable", "NXRomSecurityVersion",
 )
 
 
 def inspect(path):
     report = []
     try:
-        raw_size = __import__("os").path.getsize(path)
+        raw_size = os.path.getsize(path)
         with open(path, "rb") as stream:
             stream.seek(max(0, raw_size - FOOTER.size))
             tail = stream.read(FOOTER.size)
@@ -35,16 +32,13 @@ def inspect(path):
         if len(tail) == FOOTER.size:
             signature, archive_length, signature_length, magic = FOOTER.unpack(tail)
             footer_ok = (
-                magic == MAGIC
-                and archive_length == raw_size - FOOTER.size
-                and 8 <= signature_length <= 72
-                and not any(signature[signature_length:])
+                magic == MAGIC and archive_length == raw_size - FOOTER.size
+                and 8 <= signature_length <= 72 and not any(signature[signature_length:])
             )
         report.append(("release footer", "present / structurally valid" if footer_ok else "missing or malformed"))
         zip_length = archive_length if footer_ok else raw_size
         with open(path, "rb") as stream:
             data = stream.read(zip_length)
-        import io
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             if archive.testzip() is not None:
                 raise ValueError("ZIP CRC check failed")
@@ -64,6 +58,8 @@ def inspect(path):
             if manifest_path not in names:
                 raise ValueError("missing " + manifest_path)
             manifest = plistlib.loads(archive.read(manifest_path))
+            if not isinstance(manifest, dict):
+                raise ValueError("manifest is not a property-list dictionary")
             missing = [key for key in MANIFEST_KEYS if key not in manifest]
             if missing:
                 raise ValueError("manifest missing: " + ", ".join(missing))
@@ -83,13 +79,15 @@ def inspect(path):
                 report.append(("NXRomFiles.plist", "missing"))
             else:
                 listing = plistlib.loads(archive.read(files_path))
-                payload = listing.get("payload") if isinstance(listing, dict) else None
-                signature = listing.get("signature") if isinstance(listing, dict) else None
-                if listing.get("format") != 1 or not isinstance(payload, bytes) or not isinstance(signature, bytes):
+                if not isinstance(listing, dict):
                     report.append(("NXRomFiles.plist", "present but malformed"))
                 else:
-                    body = plistlib.loads(payload)
-                    report.append(("NXRomFiles.plist", "present; payload parses" if isinstance(body, dict) else "malformed payload"))
+                    payload, signature = listing.get("payload"), listing.get("signature")
+                    if listing.get("format") != 1 or not isinstance(payload, bytes) or not isinstance(signature, bytes):
+                        report.append(("NXRomFiles.plist", "present but malformed"))
+                    else:
+                        body = plistlib.loads(payload)
+                        report.append(("NXRomFiles.plist", "present; payload parses" if isinstance(body, dict) else "malformed payload"))
             for key in ("NXRomIdentifier", "NXRomName", "NXRomVersion", "NXRomMinimumNyxianVersion", "NXRomSecurityVersion"):
                 report.append((key, str(manifest.get(key))))
     except (OSError, zipfile.BadZipFile, plistlib.InvalidFileException, ValueError, TypeError) as error:
