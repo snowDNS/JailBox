@@ -33,4 +33,4 @@ Create and validate a harmless sample package with a manifest and file hashes. T
 
 The initial tooling targets Python 3 and should be runnable on a-Shell where supported. Native iOS binaries and signing workflows may require an Apple build environment; GitHub Actions can be evaluated for reproducible builds.
 
-See [ROM format](docs/ROM_FORMAT.md) and [security model](docs/SECURITY.md).
+See [ROM format](docs/ROM_FORMAT.md), [security model](docs/SECURITY.md), and the [official Nyxian build path](docs/NYXIAN_BUILD_PATH.md).
