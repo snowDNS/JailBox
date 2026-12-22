@@ -1,4 +1,4 @@
-name: Build JAILBOX sample ROM
+name: Build JAILBOX sample package and test ROM inspector
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ on:
       - ".github/workflows/build-rom.yml"
 
 jobs:
-  build:
+  test-and-build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -18,11 +18,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Build and validate sample package
+      - name: Test Nyxian ROM structural inspector
+        run: python3 -m unittest discover -s RomBuilder/tests -v
+      - name: Build and validate JAILBOX sample package
         run: python3 RomBuilder/build_rom.py
-      - name: Upload package artifact
+      - name: Upload sample package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: JAILBOX-ROM
+          name: JAILBOX-sample-package
           path: dist/JAILBOX-ROM.zip
           if-no-files-found: error
