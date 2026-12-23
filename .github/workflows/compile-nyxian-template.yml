@@ -3,13 +3,21 @@ name: Compile Nyxian JAILBOX template (unsigned)
 on:
   workflow_dispatch:
   push:
+    paths:
+      - ".github/workflows/compile-nyxian-template.yml"
 
 permissions:
   contents: read
 
+concurrency:
+  group: jailbox-nyxian-compile
+  cancel-in-progress: true
+
 jobs:
   compile-template:
-    runs-on: macos-latest
+    # Intel macOS pool is separate from the default Apple Silicon pool.
+    # Xcode's iPhoneOS SDK can still cross-compile the requested ARM64 binaries.
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - name: Checkout pinned Nyxian source
